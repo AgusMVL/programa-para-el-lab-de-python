@@ -25,9 +25,18 @@ def pedir_float(mensaje, minimo=0):
             print(f"Ingrese un importe mayor o igual a {minimo}.")
         except ValueError:
             print("Ingrese un numero valido.")
+def pedir_fecha(mensaje):
+    while True:
+        fecha = input(mensaje).strip()
+        try:
+            datetime.strptime(fecha, "%d/%m/%Y")
+            return fecha
+        except ValueError:
+            print("Ingrese una fecha valida con formato dd/mm/aaaa.")
 def buscar_evento_por_codigo(codigo):
+    codigo = codigo.upper()
     for evento in eventos:
-        if evento["codigo"] == codigo:
+        if evento["codigo"].upper() == codigo:
             return evento
     return None
 def buscar_sector(evento, nombre_sector):
@@ -37,12 +46,12 @@ def buscar_sector(evento, nombre_sector):
     return None
 def cargar_evento():
     print("\n--- Alta de evento musical ---")
-    codigo = pedir_texto("Codigo del evento: ")
+    codigo = pedir_texto("Codigo del evento: ").upper()
     if buscar_evento_por_codigo(codigo):
         print("Ya existe un evento con ese codigo.")
         return
     nombre = pedir_texto("Nombre del recital o artista: ")
-    fecha = pedir_texto("Fecha del evento (dd/mm/aaaa): ")
+    fecha = pedir_fecha("Fecha del evento (dd/mm/aaaa): ")
     cantidad_sectores = pedir_entero("Cantidad de sectores: ", 1)
     sectores = []
     for i in range(cantidad_sectores):
