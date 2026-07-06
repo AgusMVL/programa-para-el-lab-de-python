@@ -1,0 +1,213 @@
+from datetime import datetime
+eventos = []
+ventas = []
+def pedir_texto(mensaje):
+    while True:
+        valor = input(mensaje).strip()
+        if valor:
+            return valor
+        print("El dato no puede quedar vacio.")
+def pedir_entero(mensaje, minimo=0):
+    while True:
+        try:
+            valor = int(input(mensaje))
+            if valor >= minimo:
+                return valor
+            print(f"Ingrese un numero mayor o igual a {minimo}.")
+        except ValueError:
+            print("Ingrese un numero entero valido.")
+def pedir_float(mensaje, minimo=0):
+    while True:
+        try:
+            valor = float(input(mensaje))
+            if valor >= minimo:
+                return valor
+            print(f"Ingrese un importe mayor o igual a {minimo}.")
+        except ValueError:
+            print("Ingrese un numero valido.")
+def buscar_evento_por_codigo(codigo):
+    for evento in eventos:
+        if evento["codigo"] == codigo:
+            return evento
+    return None
+def buscar_sector(evento, nombre_sector):
+    for sector in evento["sectores"]:
+        if sector["nombre"].lower() == nombre_sector.lower():
+            return sector
+    return None
+def cargar_evento():
+    print("\n--- Alta de evento musical ---")
+    codigo = pedir_texto("Codigo del evento: ")
+    if buscar_evento_por_codigo(codigo):
+        print("Ya existe un evento con ese codigo.")
+        return
+    nombre = pedir_texto("Nombre del recital o artista: ")
+    fecha = pedir_texto("Fecha del evento (dd/mm/aaaa): ")
+    cantidad_sectores = pedir_entero("Cantidad de sectores: ", 1)
+    sectores = []
+    for i in range(cantidad_sectores):
+        print(f"\nSector {i + 1}")
+        nombre_sector = pedir_texto("Nombre del sector: ")
+        while any(s["nombre"].lower() == nombre_sector.lower() for s in sectores):
+            print("Ese sector ya fue cargado para el evento.")
+            nombre_sector = pedir_texto("Nombre del sector: ")
+        precio = pedir_float("Precio de la entrada: ", 1)
+        capacidad = pedir_entero("Cantidad de entradas disponibles: ", 1)
+        sectores.append({
+            "nombre": nombre_sector,
+            "precio": precio,
+            "capacidad": capacidad,
+            "vendidas": 0
+        })
+    eventos.append({
+        "codigo": codigo,
+        "nombre": nombre,
+        "fecha": fecha,
+        "sectores": sectores
+    })
+    print("Evento cargado correctamente.")
+def listar_eventos():
+    print("\n--- Eventos disponibles ---")
+    if not eventos:
+        print("No hay eventos cargados.")
+        return
+    for evento in eventos:
+        print(f"\nCodigo: {evento['codigo']}")
+        print(f"Evento: {evento['nombre']}")
+        print(f"Fecha: {evento['fecha']}")
+        print("Sectores:")
+        for sector in evento["sectores"]:
+            disponibles = sector["capacidad"] - sector["vendidas"]
+            print(
+                f"  - {sector['nombre']} | Precio: ${sector['precio']:.2f} "
+                f"| Disponibles: {disponibles}"
+            )
+def calcular_descuento(cantidad, subtotal):
+    if cantidad >= 10:
+        porcentaje = 15
+    elif cantidad >= 5:
+        porcentaje = 10
+    elif cantidad >= 3:
+        porcentaje = 5
+    else:
+        porcentaje = 0
+    descuento = subtotal * porcentaje / 100
+    return porcentaje, descuento
+def vender_entradas():
+    print("\n--- Venta de entradas ---")
+    if not eventos:
+        print("Primero debe cargar al menos un evento.")
+        return
+    codigo = pedir_texto("Codigo del evento: ")
+    evento = buscar_evento_por_codigo(codigo)
+    if not evento:
+        print("No se encontro un evento con ese codigo.")
+        return
+    print(f"Evento seleccionado: {evento['nombre']}")
+    for sector in evento["sectores"]:
+        disponibles = sector["capacidad"] - sector["vendidas"]
+        print(f"- {sector['nombre']}: ${sector['precio']:.2f} ({disponibles} disponibles)")
+    nombre_sector = pedir_texto("Sector elegido: ")
+    sector = buscar_sector(evento, nombre_sector)
+    if not sector:
+        print("El sector indicado no existe para este evento.")
+        return
+    disponibles = sector["capacidad"] - sector["vendidas"]
+    if disponibles == 0:
+        print("No quedan entradas disponibles para ese sector.")
+        return
+    cantidad = pedir_entero("Cantidad de entradas: ", 1)
+    if cantidad > disponibles:
+        print(f"Solo quedan {disponibles} entradas disponibles.")
+        return
+    subtotal = cantidad * sector["precio"]
+    porcentaje_descuento, descuento = calcular_descuento(cantidad, subtotal)
+    total = subtotal - descuento
+    sector["vendidas"] += cantidad
+    venta = {
+        "fecha": datetime.now().strftime("%d/%m/%Y %H:%M"),
+        "evento": evento["nombre"],
+        "codigo_evento": evento["codigo"],
+        "sector": sector["nombre"],
+        "cantidad": cantidad,
+        "subtotal": subtotal,
+        "descuento": descuento,
+        "porcentaje_descuento": porcentaje_descuento,
+        "total": total
+    }
+    ventas.append(venta)
+    print("\nVenta registrada.")
+    print(f"Subtotal: ${subtotal:.2f}")
+    print(f"Descuento aplicado: {porcentaje_descuento}% (${descuento:.2f})")
+    print(f"Total a pagar: ${total:.2f}")
+def mostrar_estadisticas():
+    print("\n--- Estadisticas de ventas ---")
+    if not ventas:
+        print("Todavia no hay ventas registradas.")
+        return
+    total_entradas = sum(venta["cantidad"] for venta in ventas)
+    total_recaudado = sum(venta["total"] for venta in ventas)
+    print(f"Entradas vendidas: {total_entradas}")
+    print(f"Recaudacion total: ${total_recaudado:.2f}")
+    print("\nVentas por evento:")
+    for evento in eventos:
+        entradas_evento = sum(
+            venta["cantidad"] for venta in ventas
+            if venta["codigo_evento"] == evento["codigo"]
+        )
+        recaudacion_evento = sum(
+            venta["total"] for venta in ventas
+            if venta["codigo_evento"] == evento["codigo"]
+        )
+        if entradas_evento > 0:
+            print(
+                f"- {evento['nombre']}: {entradas_evento} entradas, "
+                f"${recaudacion_evento:.2f}"
+            )
+    print("\nSectores mas demandados:")
+    demanda = {}
+    for venta in ventas:
+        clave = f"{venta['evento']} - {venta['sector']}"
+        demanda[clave] = demanda.get(clave, 0) + venta["cantidad"]
+    sectores_ordenados = sorted(demanda.items(), key=lambda item: item[1], reverse=True)
+    for sector, cantidad in sectores_ordenados:
+        print(f"- {sector}: {cantidad} entradas")
+def mostrar_ventas():
+    print("\n--- Historial de ventas ---")
+    if not ventas:
+        print("No hay ventas registradas.")
+        return
+    for i, venta in enumerate(ventas, start=1):
+        print(f"\nVenta {i}")
+        print(f"Fecha: {venta['fecha']}")
+        print(f"Evento: {venta['evento']}")
+        print(f"Sector: {venta['sector']}")
+        print(f"Cantidad: {venta['cantidad']}")
+        print(f"Descuento: {venta['porcentaje_descuento']}%")
+        print(f"Total: ${venta['total']:.2f}")
+def menu():
+    while True:
+        print("\n===== Sistema de venta de entradas para recitales =====")
+        print("1. Cargar evento")
+        print("2. Ver eventos y sectores")
+        print("3. Vender entradas")
+        print("4. Ver estadisticas")
+        print("5. Ver historial de ventas")
+        print("0. Salir")
+        opcion = input("Seleccione una opcion: ").strip()
+        if opcion == "1":
+            cargar_evento()
+        elif opcion == "2":
+            listar_eventos()
+        elif opcion == "3":
+            vender_entradas()
+        elif opcion == "4":
+            mostrar_estadisticas()
+        elif opcion == "5":
+            mostrar_ventas()
+        elif opcion == "0":
+            print("Programa finalizado.")
+            break
+        else:
+            print("Opcion invalida.")
+menu()
